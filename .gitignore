@@ -1,0 +1,26 @@
+# Gradle
+.gradle/
+build/
+out/
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+
+# Dev runtime
+run/
+logs/
+*.log
+
+# Scratch / probe
+.probe/
+
+# OS
+Thumbs.db
+.DS_Store

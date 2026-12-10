@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 1,
+	"id": "antiprinter",
+	"version": "${version}",
+	"name": "Anti-Printer",
+	"description": "Server-side detection and mitigation for schematic hologram auto-printers (Litematica Printer / Easy Place style packet forgery). Pure server, no client mod required.",
+	"authors": [
+		"YG"
+	],
+	"contact": {},
+	"license": "MIT",
+	"environment": "server",
+	"entrypoints": {
+		"main": [
+			"dev.yg.antiprinter.AntiPrinter"
+		]
+	},
+	"mixins": [
+		"antiprinter.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=${loader_version}",
+		"minecraft": "~${minecraft_version}",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
