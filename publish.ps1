@@ -25,14 +25,28 @@ param(
     [string]$JarName = 'antiprinter-1.0.0.jar'
 )
 
-$ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$ErrorActionPreference = 'Continue'
+$root = if ($PSCommandPath) { Split-Path -Parent $PSCommandPath } elseif ($MyInvocation.MyCommand.Path) { Split-Path -Parent $MyInvocation.MyCommand.Path } else { (Get-Location).Path }
 Set-Location $root
 $env:GIT_TERMINAL_PROMPT = '0'
 
 function Step($msg) { Write-Host "==> $msg" -ForegroundColor Cyan }
 
 # ---------------------------------------------------------------- token
+$gcmUser = $null
+if ([string]::IsNullOrWhiteSpace($Token)) {
+    Step 'looking for a stored GitHub credential (Git Credential Manager)'
+    $env:GCM_INTERACTIVE = 'never'
+    $probe = "protocol=https`nhost=github.com`n`n" | git credential fill 2>$null
+    foreach ($line in $probe) {
+        if ($line -like 'password=*') { $Token = $line.Substring(9).Trim() }
+        if ($line -like 'username=*') { $gcmUser = $line.Substring(9).Trim() }
+    }
+    if (-not [string]::IsNullOrWhiteSpace($Token)) {
+        Write-Host "    found credential for $gcmUser"
+    }
+}
+
 if ([string]::IsNullOrWhiteSpace($Token)) {
     $sec = Read-Host -Prompt 'GitHub token (repo / Contents+Administration 权限，输入不回显)' -AsSecureString
     $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
@@ -85,15 +99,22 @@ $pushUrl  = "https://x-access-token:$Token@github.com/$owner/$RepoName.git"
 
 # ---------------------------------------------------------------- push
 Step 'pushing main'
-git remote remove origin 2>$null | Out-Null
+try { git remote remove origin 2>$null | Out-Null } catch { }
 git remote add origin $cleanUrl
-git push $pushUrl main
-if ($LASTEXITCODE -ne 0) { throw "git push failed ($LASTEXITCODE)" }
+git push origin main
+if ($LASTEXITCODE -ne 0) {
+    Write-Host '    retrying with explicit credential'
+    git push $pushUrl main
+    if ($LASTEXITCODE -ne 0) { throw "git push failed ($LASTEXITCODE)" }
+}
 
 Step "tagging $Tag"
 if (-not (git tag --list $Tag)) { git tag -a $Tag -m "Anti-Printer $Tag" }
-git push $pushUrl $Tag
-if ($LASTEXITCODE -ne 0) { throw "git push tag failed ($LASTEXITCODE)" }
+git push origin $Tag
+if ($LASTEXITCODE -ne 0) {
+    git push $pushUrl $Tag
+    if ($LASTEXITCODE -ne 0) { throw "git push tag failed ($LASTEXITCODE)" }
+}
 
 # leave no credential behind
 git remote set-url origin $cleanUrl
